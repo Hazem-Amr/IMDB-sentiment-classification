@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Movie Review Sentiment Analyzer</title>
+<meta name="description" content="Upload movie reviews and get AI-powered sentiment analysis with watch recommendations."/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+/*───── Reset ────────────────────────────────────────────*/
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e1a;--card:rgba(255,255,255,.04);--card-h:rgba(255,255,255,.07);
+  --brd:rgba(255,255,255,.08);--txt:#e8eaf6;--muted:#9fa8c7;
+  --accent:#6c63ff;--glow:rgba(108,99,255,.35);
+  --pos:#00e676;--pos-bg:rgba(0,230,118,.08);
+  --neg:#ff5252;--neg-bg:rgba(255,82,82,.08);
+  --warn:#ffab40;--warn-bg:rgba(255,171,64,.08);
+  --great:#00e5ff;--great-bg:rgba(0,229,255,.08);
+  --r:16px;--shadow:0 8px 32px rgba(0,0,0,.45);
+}
+html{scroll-behavior:smooth}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--txt);
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:-1;
+  background:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(108,99,255,.18),transparent),
+  radial-gradient(ellipse 60% 50% at 80% 110%,rgba(255,82,82,.10),transparent),
+  radial-gradient(ellipse 60% 50% at 20% 110%,rgba(0,230,118,.08),transparent);
+  animation:pulse 12s ease-in-out infinite alternate}
+@keyframes pulse{0%{opacity:.7}100%{opacity:1}}
+
+/*───── Header ───────────────────────────────────────────*/
+header{width:100%;max-width:820px;text-align:center;padding:52px 24px 6px}
+header h1{font-size:clamp(1.6rem,5vw,2.6rem);font-weight:800;letter-spacing:-.03em;
+  background:linear-gradient(135deg,#e8eaf6 30%,#6c63ff);-webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;background-clip:text}
+header p{margin-top:10px;color:var(--muted);font-size:1rem;line-height:1.6;max-width:600px;margin-inline:auto}
+
+/*───── Tabs ─────────────────────────────────────────────*/
+.tabs{display:flex;gap:4px;margin-bottom:24px;background:rgba(255,255,255,.04);
+  border-radius:12px;padding:4px;width:100%}
+.tab{flex:1;padding:12px 0;text-align:center;border-radius:10px;font-weight:600;
+  font-size:.92rem;cursor:pointer;transition:background .25s,color .25s;color:var(--muted);border:none;background:transparent;font-family:inherit}
+.tab.active{background:var(--accent);color:#fff;box-shadow:0 4px 16px var(--glow)}
+.tab:not(.active):hover{color:var(--txt);background:rgba(255,255,255,.06)}
+
+.panel{display:none}.panel.active{display:block}
+
+/*───── Card ─────────────────────────────────────────────*/
+main{width:100%;max-width:820px;padding:0 20px 60px}
+.card{background:var(--card);border:1px solid var(--brd);border-radius:var(--r);
+  padding:32px 28px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  box-shadow:var(--shadow);transition:background .3s}
+.card:hover{background:var(--card-h)}
+
+/*───── Form elements ────────────────────────────────────*/
+label{display:block;font-weight:600;margin-bottom:8px;font-size:.92rem;color:var(--muted)}
+textarea,input[type=text]{width:100%;padding:14px 16px;font-family:inherit;font-size:.95rem;
+  color:var(--txt);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);
+  border-radius:12px;outline:none;transition:border-color .25s,box-shadow .25s;line-height:1.6}
+textarea{min-height:160px;resize:vertical}
+textarea::placeholder,input::placeholder{color:rgba(255,255,255,.25)}
+textarea:focus,input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+
+/*───── Buttons ──────────────────────────────────────────*/
+.actions{display:flex;gap:10px;margin-top:18px}
+button{flex:1;padding:13px 0;font-family:inherit;font-size:.95rem;font-weight:600;
+  border:none;border-radius:12px;cursor:pointer;transition:transform .15s,box-shadow .25s,background .25s}
+.btn-p{background:var(--accent);color:#fff;box-shadow:0 4px 20px var(--glow)}
+.btn-p:hover{transform:translateY(-2px);box-shadow:0 8px 28px var(--glow)}
+.btn-p:active{transform:translateY(0)}
+.btn-p:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.btn-s{background:rgba(255,255,255,.06);color:var(--muted);border:1px solid rgba(255,255,255,.1)}
+.btn-s:hover{background:rgba(255,255,255,.10);color:var(--txt)}
+
+/*───── Drop-zone ────────────────────────────────────────*/
+.drop-zone{border:2px dashed rgba(255,255,255,.15);border-radius:14px;padding:40px 20px;
+  text-align:center;color:var(--muted);cursor:pointer;transition:border-color .25s,background .25s;margin-top:4px}
+.drop-zone:hover,.drop-zone.over{border-color:var(--accent);background:rgba(108,99,255,.06)}
+.drop-zone .icon{font-size:2.4rem;margin-bottom:10px}
+.drop-zone input{display:none}
+.file-name{margin-top:10px;font-size:.85rem;color:var(--accent);font-weight:600}
+
+/*───── Spinner ──────────────────────────────────────────*/
+.spinner{display:inline-block;width:17px;height:17px;border:2.5px solid rgba(255,255,255,.25);
+  border-top-color:#fff;border-radius:50%;animation:spin .65s linear infinite;
+  vertical-align:middle;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/*───── Single result ────────────────────────────────────*/
+.result{margin-top:24px;border-radius:14px;padding:0;overflow:hidden;
+  max-height:0;opacity:0;transition:max-height .5s cubic-bezier(.4,0,.2,1),opacity .4s,padding .4s}
+.result.visible{max-height:600px;opacity:1;padding:24px}
+.result.positive{background:var(--pos-bg);border:1px solid rgba(0,230,118,.18)}
+.result.negative{background:var(--neg-bg);border:1px solid rgba(255,82,82,.18)}
+
+.res-hdr{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.res-icon{font-size:2.4rem;line-height:1}
+.res-lbl{font-size:1.4rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.res-lbl.positive{color:var(--pos)}.res-lbl.negative{color:var(--neg)}
+
+.conf-wrap{margin-top:4px}.conf-lbl{font-size:.82rem;color:var(--muted);margin-bottom:5px}
+.conf-bar{height:9px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden}
+.conf-fill{height:100%;border-radius:5px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+.conf-fill.positive{background:var(--pos)}.conf-fill.negative{background:var(--neg)}
+.meta{margin-top:14px;font-size:.8rem;color:var(--muted);line-height:1.55}
+.meta strong{color:var(--txt);font-weight:600}
+
+/*───── Upload result ────────────────────────────────────*/
+.upload-result{margin-top:24px;display:none}
+.upload-result.show{display:block}
+
+.rec-card{border-radius:14px;padding:28px 24px;text-align:center;margin-bottom:20px}
+.rec-card.great{background:var(--great-bg);border:1px solid rgba(0,229,255,.2)}
+.rec-card.good{background:var(--pos-bg);border:1px solid rgba(0,230,118,.18)}
+.rec-card.mixed{background:var(--warn-bg);border:1px solid rgba(255,171,64,.18)}
+.rec-card.bad{background:var(--neg-bg);border:1px solid rgba(255,82,82,.18)}
+
+.rec-icon{font-size:3.2rem}
+.rec-title{font-size:1.6rem;font-weight:800;margin:10px 0 4px}
+.rec-card.great .rec-title{color:var(--great)}
+.rec-card.good .rec-title{color:var(--pos)}
+.rec-card.mixed .rec-title{color:var(--warn)}
+.rec-card.bad .rec-title{color:var(--neg)}
+.rec-reason{color:var(--muted);font-size:.92rem;line-height:1.5}
+.film-name{font-size:1.1rem;font-weight:700;color:var(--txt);margin-bottom:12px;opacity:.85}
+
+/*───── Stats grid ───────────────────────────────────────*/
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--card);border:1px solid var(--brd);border-radius:12px;padding:18px 16px;text-align:center}
+.stat-val{font-size:1.5rem;font-weight:800;line-height:1}
+.stat-lbl{font-size:.75rem;color:var(--muted);margin-top:6px;text-transform:uppercase;letter-spacing:.06em}
+.stat-val.pos{color:var(--pos)}.stat-val.neg{color:var(--neg)}.stat-val.neutral{color:var(--accent)}
+
+/*───── Donut chart ──────────────────────────────────────*/
+.donut-wrap{display:flex;align-items:center;justify-content:center;gap:32px;margin-bottom:20px;flex-wrap:wrap}
+.donut{position:relative;width:140px;height:140px}
+.donut svg{transform:rotate(-90deg)}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut-pct{font-size:1.6rem;font-weight:800;color:var(--pos)}
+.donut-sub{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.legend{display:flex;flex-direction:column;gap:10px}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:.88rem}
+.legend-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+
+/*───── Review table ─────────────────────────────────────*/
+.rev-table-wrap{max-height:360px;overflow-y:auto;border-radius:12px;border:1px solid var(--brd);margin-top:8px}
+.rev-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.rev-table th{position:sticky;top:0;background:#151b2e;padding:10px 14px;text-align:left;
+  font-weight:600;color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.04em}
+.rev-table td{padding:10px 14px;border-top:1px solid var(--brd);vertical-align:top}
+.rev-table tr:hover td{background:rgba(255,255,255,.03)}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:700;text-transform:uppercase}
+.badge.positive{background:var(--pos-bg);color:var(--pos)}.badge.negative{background:var(--neg-bg);color:var(--neg)}
+.rev-text{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/*───── Error ────────────────────────────────────────────*/
+.err{margin-top:14px;padding:12px 16px;background:var(--neg-bg);border:1px solid rgba(255,82,82,.2);
+  border-radius:10px;color:var(--neg);font-size:.88rem;display:none}
+.err.show{display:block}
+
+/*───── Examples ─────────────────────────────────────────*/
+.examples{margin-top:24px}
+.examples>p{font-size:.82rem;color:var(--muted);margin-bottom:8px;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:20px;
+  padding:6px 14px;font-size:.78rem;color:var(--muted);cursor:pointer;transition:background .2s,color .2s}
+.chip:hover{background:rgba(108,99,255,.12);color:var(--txt);border-color:rgba(108,99,255,.25)}
+
+/*───── Footer ───────────────────────────────────────────*/
+footer{padding:28px 20px;text-align:center;color:var(--muted);font-size:.78rem;opacity:.6}
+
+@media(max-width:520px){.card{padding:20px 16px}.actions{flex-direction:column}header{padding-top:36px}
+  .stats{grid-template-columns:1fr 1fr}.donut-wrap{flex-direction:column}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎬 Movie Review Sentiment Analyzer</h1>
+  <p>Analyze a single review or <strong>upload a file of reviews</strong> for any film — get an AI-powered recommendation on whether it's worth watching.</p>
+</header>
+
+<main>
+<div class="card">
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('single')">✍️ Single Review</button>
+  <button class="tab" onclick="switchTab('upload')">📁 Upload Reviews</button>
+</div>
+
+<!-- ─── Panel 1: Single review ──────────────────────── -->
+<div id="panel-single" class="panel active">
+  <label for="review-input">Your Movie Review</label>
+  <textarea id="review-input" placeholder="e.g. This film was an absolute masterpiece! The cinematography, acting, and storyline were all top-notch…"></textarea>
+  <div class="actions">
+    <button class="btn-p" id="btn-single" onclick="analyzeSingle()">Analyze Sentiment</button>
+    <button class="btn-s" onclick="clearSingle()">Clear</button>
+  </div>
+  <div class="err" id="err-single"></div>
+  <div class="result" id="res-single"></div>
+  <div class="examples">
+    <p>Try an example:</p>
+    <div class="chips">
+      <span class="chip" onclick="fillEx(this)">This movie was absolutely amazing! Best film I've seen all year.</span>
+      <span class="chip" onclick="fillEx(this)">Terrible acting, boring plot. A complete waste of time.</span>
+      <span class="chip" onclick="fillEx(this)">A visually stunning masterpiece with phenomenal performances!</span>
+      <span class="chip" onclick="fillEx(this)">Worst movie of the decade. Do NOT watch this garbage.</span>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Panel 2: Upload ─────────────────────────────── -->
+<div id="panel-upload" class="panel">
+  <label for="film-name">Film Name</label>
+  <input type="text" id="film-name" placeholder="e.g. The Shawshank Redemption" style="margin-bottom:16px"/>
+
+  <label>Upload Reviews File</label>
+  <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <div class="icon">📄</div>
+    <div>Drag &amp; drop a <strong>.csv</strong> or <strong>.txt</strong> file here, or <strong style="color:var(--accent)">click to browse</strong></div>
+    <div style="font-size:.78rem;margin-top:6px;opacity:.7">CSV must have a column named <em>review</em>, <em>text</em>, or <em>comment</em>. TXT = one review per line.</div>
+    <input type="file" id="file-input" accept=".csv,.txt,.tsv"/>
+    <div class="file-name" id="file-name"></div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-p" id="btn-upload" onclick="analyzeUpload()">Analyze &amp; Recommend</button>
+    <button class="btn-s" onclick="clearUpload()">Clear</button>
+  </div>
+  <div class="err" id="err-upload"></div>
+  <div class="upload-result" id="res-upload"></div>
+</div>
+
+</div><!-- card -->
+</main>
+
+<footer>Powered by a Logistic Regression model trained on 50,000 IMDB reviews · TF-IDF features</footer>
+
+<script>
+/* ─── Tab switching ───────────────────────────────────── */
+function switchTab(id){
+  document.querySelectorAll('.tab').forEach((t,i)=>{t.classList.toggle('active',i===(id==='single'?0:1))});
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+}
+
+/* ─── Helpers ─────────────────────────────────────────── */
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function showErr(id,m){const e=document.getElementById(id);e.textContent=m;e.classList.add('show')}
+function hideErr(id){const e=document.getElementById(id);e.classList.remove('show');e.textContent=''}
+
+/* ─── Single review ───────────────────────────────────── */
+const ta=document.getElementById('review-input');
+const btnS=document.getElementById('btn-single');
+const resS=document.getElementById('res-single');
+
+function fillEx(el){ta.value=el.textContent;ta.focus();hideErr('err-single');resS.className='result'}
+function clearSingle(){ta.value='';resS.className='result';resS.innerHTML='';hideErr('err-single');ta.focus()}
+
+async function analyzeSingle(){
+  const text=ta.value.trim();
+  if(!text){showErr('err-single','Please enter a movie review first.');return}
+  hideErr('err-single');resS.className='result';resS.innerHTML='';
+  btnS.disabled=true;btnS.innerHTML='<span class="spinner"></span>Analyzing…';
+  try{
+    const r=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({review:text})});
+    if(!r.ok)throw new Error((await r.json().catch(()=>null))?.detail||'Server error '+r.status);
+    renderSingle(await r.json());
+  }catch(e){showErr('err-single','Error: '+e.message)}
+  finally{btnS.disabled=false;btnS.innerHTML='Analyze Sentiment'}
+}
+
+function renderSingle(d){
+  const p=d.sentiment==='positive',pct=(d.confidence*100).toFixed(1),c=p?'positive':'negative',icon=p?'😊':'😞';
+  resS.innerHTML=`<div class="res-hdr"><span class="res-icon">${icon}</span><span class="res-lbl ${c}">${c}</span></div>
+    <div class="conf-wrap"><div class="conf-lbl">Confidence: <strong>${pct}%</strong></div>
+    <div class="conf-bar"><div class="conf-fill ${c}" style="width:0%"></div></div></div>
+    <div class="meta"><strong>Cleaned text:</strong> ${esc(d.cleaned_review)}</div>`;
+  resS.className=`result ${c} visible`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>resS.querySelector('.conf-fill').style.width=pct+'%'));
+}
+
+ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))analyzeSingle()});
+
+/* ─── File upload ─────────────────────────────────────── */
+const dz=document.getElementById('drop-zone');
+const fi=document.getElementById('file-input');
+const fn=document.getElementById('file-name');
+const btnU=document.getElementById('btn-upload');
+const resU=document.getElementById('res-upload');
+
+fi.addEventListener('change',()=>{if(fi.files.length)fn.textContent='📎 '+fi.files[0].name});
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');
+  if(e.dataTransfer.files.length){fi.files=e.dataTransfer.files;fn.textContent='📎 '+fi.files[0].name}});
+
+function clearUpload(){fi.value='';fn.textContent='';document.getElementById('film-name').value='';
+  resU.classList.remove('show');resU.innerHTML='';hideErr('err-upload')}
+
+async function analyzeUpload(){
+  if(!fi.files.length){showErr('err-upload','Please select a file first.');return}
+  hideErr('err-upload');resU.classList.remove('show');resU.innerHTML='';
+  const fd=new FormData();
+  fd.append('file',fi.files[0]);
+  fd.append('film_name',document.getElementById('film-name').value.trim()||'Untitled Film');
+  btnU.disabled=true;btnU.innerHTML='<span class="spinner"></span>Analyzing reviews…';
+  try{
+    const r=await fetch('/upload',{method:'POST',body:fd});
+    if(!r.ok)throw new Error((await r.json().catch(()=>null))?.detail||'Server error '+r.status);
+    renderUpload(await r.json());
+  }catch(e){showErr('err-upload','Error: '+e.message)}
+  finally{btnU.disabled=false;btnU.innerHTML='Analyze &amp; Recommend'}
+}
+
+function renderUpload(d){
+  const recClass=d.positive_pct>=70?'great':d.positive_pct>=50?'good':d.positive_pct>=35?'mixed':'bad';
+  const recIcon=d.positive_pct>=70?'🌟':d.positive_pct>=50?'👍':d.positive_pct>=35?'⚠️':'👎';
+
+  // Donut
+  const r=60,c=2*Math.PI*r,posArc=c*d.positive_pct/100,negArc=c-posArc;
+
+  let html=`
+  <div class="rec-card ${recClass}">
+    <div class="film-name">🎬 ${esc(d.film_name)}</div>
+    <div class="rec-icon">${recIcon}</div>
+    <div class="rec-title">${esc(d.recommendation)}</div>
+    <div class="rec-reason">${esc(d.recommendation_reason)}</div>
+  </div>
+
+  <div class="donut-wrap">
+    <div class="donut">
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <circle cx="70" cy="70" r="${r}" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="16"/>
+        <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--pos)" stroke-width="16"
+          stroke-dasharray="${posArc} ${negArc}" stroke-linecap="round"/>
+      </svg>
+      <div class="donut-center">
+        <span class="donut-pct">${d.positive_pct}%</span>
+        <span class="donut-sub">Positive</span>
+      </div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><span class="legend-dot" style="background:var(--pos)"></span>Positive: ${d.positive_count} reviews (${d.positive_pct}%)</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--neg)"></span>Negative: ${d.negative_count} reviews (${d.negative_pct}%)</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--accent)"></span>Total: ${d.total_reviews} reviews</div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-val neutral">${d.total_reviews}</div><div class="stat-lbl">Total Reviews</div></div>
+    <div class="stat"><div class="stat-val pos">${d.positive_count}</div><div class="stat-lbl">Positive</div></div>
+    <div class="stat"><div class="stat-val neg">${d.negative_count}</div><div class="stat-lbl">Negative</div></div>
+    <div class="stat"><div class="stat-val pos">${(d.avg_positive_confidence*100).toFixed(1)}%</div><div class="stat-lbl">Avg Pos Conf</div></div>
+    <div class="stat"><div class="stat-val neg">${(d.avg_negative_confidence*100).toFixed(1)}%</div><div class="stat-lbl">Avg Neg Conf</div></div>
+  </div>`;
+
+  // Review table
+  html+=`<label style="margin-top:8px">Individual Reviews</label>
+  <div class="rev-table-wrap"><table class="rev-table"><thead><tr><th>#</th><th>Review</th><th>Sentiment</th><th>Confidence</th></tr></thead><tbody>`;
+  d.reviews.forEach((rv,i)=>{
+    html+=`<tr><td>${i+1}</td><td class="rev-text" title="${esc(rv.review)}">${esc(rv.review)}</td>
+      <td><span class="badge ${rv.sentiment}">${rv.sentiment}</span></td>
+      <td>${(rv.confidence*100).toFixed(1)}%</td></tr>`;
+  });
+  html+=`</tbody></table></div>`;
+  resU.innerHTML=html;
+  resU.classList.add('show');
+}
+</script>
+</body>
+</html>
